@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Groot3 – BT Monitor</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<div class="app">
+
+  <!-- ── Toolbar ── -->
+  <header class="toolbar">
+    <div class="toolbar-left">
+      <div class="toolbar-title">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 3L12 8M12 8L6 14M12 8L18 14M6 14L6 21M18 14L18 21M6 14L3 21M6 14L9 21M18 14L15 21M18 14L21 21"
+                stroke="#4ecdc4" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Groot3</span>
+      </div>
+    </div>
+
+    <div class="connection-panel">
+      <input id="input-host" class="host" type="text" value="192.168.1.100" placeholder="localhost" />
+      <span style="color:var(--text-muted)">:</span>
+      <input id="input-port" class="port" type="number" value="1667" min="1" max="65535" />
+      <button id="btn-connect" class="btn btn-primary">连接</button>
+      <div id="status-indicator" class="status-indicator disconnected">
+        <span class="status-dot"></span>
+        <span id="status-text">未连接</span>
+      </div>
+      <span id="conn-error" class="connection-error"></span>
+    </div>
+
+    <!-- Recording button (right of toolbar) -->
+    <div class="toolbar-right">
+      <button id="btn-record" class="btn btn-record" title="开始录制状态转换" disabled>
+        <span class="record-dot"></span>录制
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Main canvas ── -->
+  <main class="main-content">
+    <div id="canvas-container" class="canvas-container">
+
+      <!-- Stats bar (overlay, top-left) -->
+      <div id="stats-bar" class="status-bar" style="display:none">
+        <div class="stat-item">
+          <span class="stat-dot idle"></span>
+          <span id="stat-idle" class="stat-count">0</span>
+          <span class="stat-label">IDLE</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-dot running"></span>
+          <span id="stat-running" class="stat-count">0</span>
+          <span class="stat-label">RUNNING</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-dot success"></span>
+          <span id="stat-success" class="stat-count">0</span>
+          <span class="stat-label">SUCCESS</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-dot failure"></span>
+          <span id="stat-failure" class="stat-count">0</span>
+          <span class="stat-label">FAILURE</span>
+        </div>
+      </div>
+
+      <!-- SVG canvas -->
+      <svg id="tree-canvas" class="tree-canvas">
+        <defs></defs>
+        <g id="canvas-g"></g>
+      </svg>
+
+      <!-- Zoom controls (overlay, bottom-right) -->
+      <div class="zoom-controls">
+        <button class="btn" id="btn-zoom-in"  title="放大">+</button>
+        <button class="btn" id="btn-zoom-out" title="缩小">−</button>
+        <span   id="zoom-value" class="zoom-value">100%</span>
+        <button class="btn" id="btn-fit"    title="适应窗口">◎</button>
+        <button class="btn" id="btn-reset"  title="重置视图">↺</button>
+        <span class="zoom-divider"></span>
+        <button class="btn" id="btn-layout" title="切换横/纵布局">⇵</button>
+        <span class="zoom-divider"></span>
+        <button class="btn" id="btn-bb"     title="黑板变量">⊞</button>
+        <button class="btn" id="btn-upload" title="加载 XML 文件">📂</button>
+        <input  id="file-input" type="file" accept=".xml" style="display:none" />
+      </div>
+
+      <!-- Empty state (centered) -->
+      <div id="empty-state" class="empty-state">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M12 3L12 8M12 8L6 14M12 8L18 14M6 14L6 21M18 14L18 21"
+                stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <circle cx="12" cy="3" r="2" fill="currentColor"/>
+          <circle cx="6"  cy="14" r="2" fill="currentColor"/>
+          <circle cx="18" cy="14" r="2" fill="currentColor"/>
+        </svg>
+        <h3 id="empty-title">未连接到 BT 服务器</h3>
+        <p  id="empty-sub">请输入服务器地址并点击连接</p>
+      </div>
+
+      <!-- Tooltip -->
+      <div id="tooltip" class="tooltip" style="display:none"></div>
+
+    </div><!-- /canvas-container -->
+
+    <!-- ── Blackboard Panel (right sidebar) ── -->
+    <aside id="bb-panel" class="bb-panel" style="display:none">
+      <div class="bb-panel-header">
+        <span class="bb-panel-title">⊞ 黑板变量</span>
+        <input id="bb-search" class="bb-search" type="text" placeholder="搜索 key…" />
+        <button id="bb-close" class="btn" title="关闭">✕</button>
+      </div>
+      <div id="bb-body" class="bb-body">
+        <div class="bb-empty">暂无数据（等待连接…）</div>
+      </div>
+
+      <!-- Transitions log (shown when recording) -->
+      <div id="trans-section" class="trans-section" style="display:none">
+        <div class="trans-header">
+          <span>⏺ 转换日志</span>
+          <button id="btn-clear-trans" class="btn btn-xs">清空</button>
+        </div>
+        <div id="trans-log" class="trans-log"></div>
+      </div>
+    </aside>
+
+  </main>
+
+</div>
+
+<!-- D3 v7 -->
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<!-- Socket.io 4.x client -->
+<script src="/static/socket.io.min.js"></script>
+<!-- App -->
+<script src="/static/app.js"></script>
+</body>
+</html>

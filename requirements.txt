@@ -1,0 +1,4 @@
+flask>=3.0
+flask-socketio>=5.3
+pyzmq>=25.0
+msgpack>=1.0
